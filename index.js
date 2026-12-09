@@ -381,9 +381,9 @@ const recentCyclesAction = readAction({
 
 const monthlyReportsAction = readAction({
   name: "VAULTBAGS_GET_MONTHLY_REPORTS",
-  similes: ["vaultbags monthly reports", "closed books", "monthly close on-chain", "vault monthly report"],
+  similes: ["vaultbags monthly reports", "closed books", "monthly close on-chain", "vault monthly report", "vaultbags annual report", "the year's closed books"],
   description:
-    "The agent's closed books: one report per calendar month with fees claimed, cycles run, real-world assets distributed, value claimed by holders, decisions frozen and stamped, and its own settled earnings. Each month is committed on-chain via a Memo carrying the sha256 of the stored payload, so the numbers cannot be edited after the fact. A closed book reports the past and promises nothing.",
+    "The agent's closed books: one report per calendar month with fees claimed, cycles run, real-world assets distributed, value claimed by holders, decisions frozen and stamped, and its own settled earnings, and, once a calendar year is over, one report for the year with the same figures, its fees stated as what the cycles split. Each month and each year is committed on-chain via a Memo carrying the sha256 of the stored payload, so the numbers cannot be edited after the fact. A closed book reports the past and promises nothing.",
   schema: z.object({
     months: z.number().int().min(1).max(24).optional().describe("How many recent months to return (default 12)."),
   }),
@@ -472,7 +472,7 @@ const proofOfReservesAction = readAction({
   name: "VAULTBAGS_GET_PROOF_OF_RESERVES",
   similes: ["vaultbags proof of reserves", "reserve wallets", "custody map", "on-chain reserves", "where are the reserves"],
   description:
-    "Proof of Reserves: the named on-chain wallets that hold the vault's real-world assets, the certified issuer behind each asset (Backed/xStocks, Ondo, oro), live on-chain balances and USD values, plus the daily decision receipts and lifetime value paid to holders. Each asset also carries what its issuer can do to it (issuerControls, issuerControlsText): whether it can move or burn the token from any account, freeze accounts, pause transfers or run a program on every transfer, read live from the asset's own mint. Those are the issuers' rules, not VaultBags'; an unread mint is reported as unread, never as having no controls. Every wallet and balance is public and verifiable on Solscan. Read-only.",
+    "Proof of Reserves: the named on-chain wallets that hold the vault's real-world assets, the certified issuer behind each asset (Backed/xStocks, Ondo, oro), live on-chain balances and USD values, plus the daily decision receipts and lifetime value paid to holders. Each asset also carries what its issuer can do to it (issuerControls, issuerControlsText): whether it can move or burn the token from any account, freeze accounts, pause transfers or run a program on every transfer, read live from the asset's own mint. Those are rules each issuer sets, not VaultBags; an unread mint is reported as unread, never as having no controls. Every wallet and balance is public and verifiable on Solscan. Read-only.",
   schema: noInput,
   example: {
     output: { totalReservesUsd: 565.0, reserves: [{ symbol: "GOLD", valueUsd: 188.3 }] },
