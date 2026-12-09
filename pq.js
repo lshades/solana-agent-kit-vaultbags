@@ -1,7 +1,7 @@
 // Post-quantum signed records, checked locally.
 //
-// Every record VaultBags stamps on Solana (a daily decision, a strategy's
-// daily decision, a day of claims, a month's or a year's books) is also signed
+// Once VaultBags stamps a record on Solana (a daily decision, a strategy's
+// daily decision, a day of claims, a month's or a year's books), it signs it
 // with SLH-DSA-SHA2-128f (FIPS 205), NIST's hash-based signature standard,
 // based on SPHINCS+. The signed message is "vaultbags:pq:v1:" followed by
 // the memo the treasury stamped. This file checks such a signature with

@@ -547,6 +547,8 @@ export async function verifyReceipt(agent, input) {
 // the CLI command that checks all of it) instead of implying it.
 const PQ_FOLLOW_UP = (kind, id) => `npx vaultbags-cli@0.9.0 verify pq ${kind} ${id}`;
 const TX_SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
+// One signature per published key; a rotation leaves two, not dozens.
+const PQ_MAX_SIGNATURES = 8;
 //
 // `testKey` ({ publicKey, fingerprint }) exists for the tests, which cannot
 // sign with the pinned key; the action never passes it.
@@ -579,19 +581,36 @@ export async function verifyPq(agent, input, { testKey = null } = {}) {
     return { ...base, reason, summary: `${kind} ${id} has no post-quantum signature yet.` };
   }
 
+  // A record carries one signature per published key (a key rotation leaves
+  // the old one beside the new). Only the one made by the pinned key counts.
+  const listed = Array.isArray(json?.signatures) ? json.signatures : null;
+  if (listed && listed.length > PQ_MAX_SIGNATURES) {
+    const reason = `the answer lists ${listed.length} signatures, more than this plugin reads (${PQ_MAX_SIGNATURES}); it is not checked in part`;
+    return { ...base, signed: null, signatureValid: null, reason, summary: `Not checked here: ${reason}.` };
+  }
+  const mine = listed ? listed.filter((sig) => sig?.key?.fingerprint === pinnedFingerprint) : [];
   const sameRecord = json?.kind === kind && json?.id === id;
-  const keyPinned = json?.key?.fingerprint === pinnedFingerprint;
-  const memo = memoOfPqMessage(json?.message);
+  if (listed && sameRecord && mine.length === 0) {
+    const others = listed.map((sig) => `${String(sig?.key?.fingerprint ?? "?").slice(0, 16)}...`);
+    const reason = `${kind} ${id} carries no signature by the key this plugin pins (${pinnedFingerprint.slice(0, 16)}...)${others.length ? `; it carries ${others.join(", ")}` : ""}. If VaultBags rotated its key, update the plugin`;
+    return { ...base, signed: true, signatureValid: null, keyPinned: false, reason, summary: `Not checked here: ${reason}.` };
+  }
+  const entry = mine.length === 1 ? mine[0] : null;
+  const keyPinned = mine.length > 0;
+  const message = typeof entry?.message === "string" ? entry.message : null;
+  const memo = memoOfPqMessage(message);
   const namesRecord = memo !== null && memoNamesRecord(kind, id, memo);
-  const signatureValid = sameRecord && keyPinned && namesRecord && verifyWithKey(pinnedPublicKey, json.message, json.signature);
+  const signatureValid = sameRecord && entry !== null && namesRecord && verifyWithKey(pinnedPublicKey, message, entry.signature);
   const receiptTx = typeof json?.receipt?.tx === "string" && TX_SIGNATURE.test(json.receipt.tx) ? json.receipt.tx : null;
   const why = !sameRecord
     ? "the answer is for another record"
-    : !keyPinned
-      ? "it is signed by a key this plugin does not pin"
-      : !namesRecord
-        ? "the signed message is not this record's stamp"
-        : "the signature does not verify with the pinned key";
+    : !listed
+      ? "the answer carries no signatures list"
+      : entry === null
+        ? `the answer lists ${mine.length} signatures by the pinned key, and a record carries one per key`
+        : !namesRecord
+          ? "the signed message is not this record's stamp"
+          : "the signature does not verify with the pinned key";
 
   return {
     signed: true,
@@ -602,7 +621,7 @@ export async function verifyPq(agent, input, { testKey = null } = {}) {
     algorithm: "SLH-DSA-SHA2-128f",
     keyFingerprint: pinnedFingerprint,
     memo: namesRecord ? memo : null,
-    signedAt: typeof json?.signedAt === "string" ? json.signedAt : null,
+    signedAt: typeof entry?.signedAt === "string" ? entry.signedAt : null,
     // What it does NOT establish, said rather than left to be assumed.
     anchorProvenHere: false,
     finishTheCheck: {

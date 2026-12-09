@@ -61,14 +61,10 @@ async function run(answer, { status = 200, input = { kind: "decision", id: DAY }
     global.fetch = realFetch;
   }
 }
-const good = ({ testKey, sign }) => ({
-  kind: "decision",
-  id: DAY,
-  key: { fingerprint: testKey.fingerprint },
-  message: `vaultbags:pq:v1:${MEMO}`,
-  signature: sign(`vaultbags:pq:v1:${MEMO}`),
-  receipt: { tx: TX },
-});
+// The answer of /api/pq/<kind>/<id>: one signature per published key.
+const entry = (fingerprint, message, signature) => ({ key: { fingerprint }, message, signature, signedAt: "2026-12-09T01:00:00Z" });
+const answer = (signatures, over = {}) => ({ kind: "decision", id: DAY, algorithm: "SLH-DSA-SHA2-128f", signatures, receipt: { tx: TX }, ...over });
+const good = ({ testKey, sign }) => answer([entry(testKey.fingerprint, `vaultbags:pq:v1:${MEMO}`, sign(`vaultbags:pq:v1:${MEMO}`))]);
 
 test("a valid signature over this record's stamp holds, and says what it does not prove", needs, async () => {
   const r = await run(good);
@@ -78,22 +74,55 @@ test("a valid signature over this record's stamp holds, and says what it does no
   assert.equal(r.anchorProvenHere, false);
   assert.match(r.finishTheCheck.explorer, /^https:\/\/solscan\.io\/tx\//);
   assert.match(r.finishTheCheck.command, /verify pq decision 2026-12-09$/);
+  assert.equal(r.signedAt, "2026-12-09T01:00:00Z");
+});
+
+test("beside another key's signature, the pinned key's one is the one checked", needs, async () => {
+  const r = await run((x) => answer([entry(H("9"), `vaultbags:pq:v1:${MEMO}`, "AAAA"), ...good(x).signatures]));
+  assert.equal(r.signatureValid, true);
+});
+
+test("a bad signature by the pinned key does not hold beside a good one by another key", needs, async () => {
+  const msg = `vaultbags:pq:v1:${MEMO}`;
+  const r = await run((x) => answer([entry(H("9"), msg, x.sign(msg)), entry(x.testKey.fingerprint, msg, x.sign("other"))]));
+  assert.equal(r.signatureValid, false);
+});
+
+test("two signatures by the pinned key do not hold: a record carries one per key", needs, async () => {
+  const r = await run((x) => answer([...good(x).signatures, ...good(x).signatures]));
+  assert.equal(r.signatureValid, false);
+  assert.equal(r.keyPinned, true);
+  assert.match(r.summary, /one per key/);
+});
+
+test("an answer without a signatures list does not hold", needs, async () => {
+  const r = await run((x) => {
+    const { signatures, ...rest } = good(x);
+    return { ...rest, ...signatures[0] };
+  });
+  assert.equal(r.signatureValid, false);
+});
+
+test("an answer listing more signatures than it reads is not checked in part", needs, async () => {
+  const r = await run((x) => answer([...good(x).signatures, ...Array.from({ length: 8 }, () => entry(H("9"), "x", "AAAA"))]));
+  assert.equal(r.signatureValid, null);
 });
 
 test("a signature over something else does not hold", needs, async () => {
-  const r = await run((x) => ({ ...good(x), signature: x.sign("something else") }));
+  const r = await run((x) => answer([entry(x.testKey.fingerprint, `vaultbags:pq:v1:${MEMO}`, x.sign("something else"))]));
   assert.equal(r.signatureValid, false);
 });
 
-test("a key this package does not pin does not hold", needs, async () => {
-  const r = await run((x) => ({ ...good(x), key: { fingerprint: H("9") } }));
-  assert.equal(r.signatureValid, false);
+test("a record signed only by a key this package does not pin is not checked, and says why", needs, async () => {
+  const r = await run((x) => answer([entry(H("9"), `vaultbags:pq:v1:${MEMO}`, x.sign(`vaultbags:pq:v1:${MEMO}`))]));
+  assert.equal(r.signatureValid, null);
   assert.equal(r.keyPinned, false);
+  assert.match(r.reason, /update the plugin/);
 });
 
 test("another day's stamp does not hold, even validly signed", needs, async () => {
   const other = `vaultbags:alloc:v1:2026-12-08:g31s33u36:${H("c")}`;
-  const r = await run((x) => ({ ...good(x), message: `vaultbags:pq:v1:${other}`, signature: x.sign(`vaultbags:pq:v1:${other}`) }));
+  const r = await run((x) => answer([entry(x.testKey.fingerprint, `vaultbags:pq:v1:${other}`, x.sign(`vaultbags:pq:v1:${other}`))]));
   assert.equal(r.signatureValid, false);
   assert.equal(r.memoNamesRecord, false);
   assert.equal(r.memo, null);
