@@ -101,6 +101,7 @@ test("an answer without a signatures list does not hold", needs, async () => {
     return { ...rest, ...signatures[0] };
   });
   assert.equal(r.signatureValid, false);
+  assert.equal(r.signed, null, "an answer with no list does not say the record is signed");
 });
 
 test("an answer listing more signatures than it reads is not checked in part", needs, async () => {
@@ -111,12 +112,14 @@ test("an answer listing more signatures than it reads is not checked in part", n
 test("a signature over something else does not hold", needs, async () => {
   const r = await run((x) => answer([entry(x.testKey.fingerprint, `vaultbags:pq:v1:${MEMO}`, x.sign("something else"))]));
   assert.equal(r.signatureValid, false);
+  assert.equal(r.signed, true, "it carries a signature; that the signature fails is signatureValid");
 });
 
 test("a record signed only by a key this package does not pin is not checked, and says why", needs, async () => {
   const r = await run((x) => answer([entry(H("9"), `vaultbags:pq:v1:${MEMO}`, x.sign(`vaultbags:pq:v1:${MEMO}`))]));
   assert.equal(r.signatureValid, null);
   assert.equal(r.keyPinned, false);
+  assert.equal(r.signed, true, "the record carries a signature, by another key");
   assert.match(r.reason, /update the plugin/);
 });
 
@@ -132,6 +135,7 @@ test("an answer for another record does not hold", needs, async () => {
   const r = await run((x) => ({ ...good(x), id: "2026-12-08" }));
   assert.equal(r.signatureValid, false);
   assert.equal(r.sameRecord, false);
+  assert.equal(r.signed, null, "an answer about another record says nothing of this one");
 });
 
 test("a malformed transaction gets no link", needs, async () => {
@@ -154,6 +158,7 @@ test("a bad id is refused before any request", async () => {
   try {
     const r = await verifyPq({ config: {} }, { kind: "decision", id: "2026-12-9" });
     assert.equal(r.signatureValid, false);
+    assert.equal(r.signed, null);
     assert.equal(asked, false);
   } finally {
     global.fetch = realFetch;

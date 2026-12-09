@@ -557,7 +557,11 @@ export async function verifyPq(agent, input, { testKey = null } = {}) {
   const pinnedPublicKey = testKey ? testKey.publicKey : PQ_PUBLIC_KEY;
   const kind = typeof input?.kind === "string" ? input.kind.trim() : "";
   const id = typeof input?.id === "string" ? input.id.trim() : "";
-  const base = { signed: false, signatureValid: false, anchorProvenHere: false };
+  // `signed` says what the answer shows about this record: true when it lists
+  // at least one signature for it, false when the record has none yet, null
+  // when that is not known (nothing was asked, or the answer is not about this
+  // record). Whether a signature holds is `signatureValid`.
+  const base = { signed: null, signatureValid: false, anchorProvenHere: false };
   if (!PQ_KINDS.includes(kind) || !isPqRecordId(kind, id)) {
     const reason =
       "kind must be decision, strategy, claims, monthly or annual, and id a UTC day (decision, claims), <day>:<64-hex strategy key> (strategy), a month's first day (monthly) or a year (annual)";
@@ -578,7 +582,7 @@ export async function verifyPq(agent, input, { testKey = null } = {}) {
   });
   if (status === 404) {
     const reason = "not signed yet: records are signed after they are stamped on Solana, within hours";
-    return { ...base, reason, summary: `${kind} ${id} has no post-quantum signature yet.` };
+    return { ...base, signed: false, reason, summary: `${kind} ${id} has no post-quantum signature yet.` };
   }
 
   // A record carries one signature per published key (a key rotation leaves
@@ -613,7 +617,7 @@ export async function verifyPq(agent, input, { testKey = null } = {}) {
           : "the signature does not verify with the pinned key";
 
   return {
-    signed: true,
+    signed: sameRecord && listed ? listed.length > 0 : null,
     signatureValid,
     sameRecord,
     keyPinned,
