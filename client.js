@@ -1,9 +1,9 @@
 // Zero-dependency HTTP client for the VaultBags agent surface: the public,
 // read-only REST mirror at /api/agent/* (the same data the MCP server serves).
 // No SDK, no auth, no keys, native fetch only. The Solana Agent Kit plugin in
-// index.js wraps these functions; this file imports nothing but a local module
-// and node's own crypto, so it can be unit-tested under plain node without the
-// framework or zod present.
+// index.js wraps these functions; this file imports nothing but its own local
+// modules and node's own crypto, so it can be unit-tested under plain node
+// without the framework or zod present.
 //
 // Contract mirrored verbatim from the VaultBags source of truth
 // (lib/data/agentTools AGENT_TOOLS + lib/mcpCore TOOLS): every capability is a
@@ -21,6 +21,17 @@ import {
   compareDelivery,
   RECEIPT_ALG,
 } from "./receipt.js";
+import {
+  PQ_KINDS,
+  PQ_PUBLIC_KEY,
+  PQ_FINGERPRINT,
+  isPqRecordId,
+  memoOfPqMessage,
+  memoNamesRecord,
+  pinnedKeyConsistent,
+  pqVerifierAvailable,
+  verifyWithKey,
+} from "./pq.js";
 
 export const DEFAULT_BASE_URL = "https://vaultbags.app";
 
@@ -526,6 +537,87 @@ export async function verifyReceipt(agent, input) {
   };
 }
 
+// Verify a record's post-quantum signature, locally.
+//
+// The signature is checked here, with node:crypto and the key pinned in pq.js,
+// never a key the answer names; the signed memo must name exactly the record
+// asked about. What this does NOT do is read Solana: that the same memo is the
+// one the treasury stamped, and that the record's contents rebuild it, is the
+// other half, and the answer says where it lives (the receipt transaction, and
+// the CLI command that checks all of it) instead of implying it.
+const PQ_FOLLOW_UP = (kind, id) => `npx vaultbags-cli@0.9.0 verify pq ${kind} ${id}`;
+const TX_SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
+//
+// `testKey` ({ publicKey, fingerprint }) exists for the tests, which cannot
+// sign with the pinned key; the action never passes it.
+export async function verifyPq(agent, input, { testKey = null } = {}) {
+  const pinnedFingerprint = testKey ? testKey.fingerprint : PQ_FINGERPRINT;
+  const pinnedPublicKey = testKey ? testKey.publicKey : PQ_PUBLIC_KEY;
+  const kind = typeof input?.kind === "string" ? input.kind.trim() : "";
+  const id = typeof input?.id === "string" ? input.id.trim() : "";
+  const base = { signed: false, signatureValid: false, anchorProvenHere: false };
+  if (!PQ_KINDS.includes(kind) || !isPqRecordId(kind, id)) {
+    const reason =
+      "kind must be decision, strategy, claims, monthly or annual, and id a UTC day (decision, claims), <day>:<64-hex strategy key> (strategy), a month's first day (monthly) or a year (annual)";
+    return { ...base, reason, summary: `Not a record id: ${reason}.` };
+  }
+  if (!pinnedKeyConsistent()) {
+    const reason = "this copy of the plugin is damaged: its pinned key does not match its pinned fingerprint";
+    return { ...base, reason, summary: `Not checked: ${reason}.` };
+  }
+  if (!pqVerifierAvailable()) {
+    const reason = `Node ${process.version} has no SLH-DSA; node:crypto has it from Node 24.8.0`;
+    return { ...base, signed: null, signatureValid: null, reason, summary: `Not checked here: ${reason}.` };
+  }
+
+  const { status, json } = await requestJson(agent, `/api/pq/${kind}/${encodeURIComponent(id)}`, {
+    label: "post-quantum signature",
+    acceptStatuses: [404],
+  });
+  if (status === 404) {
+    const reason = "not signed yet: records are signed after they are stamped on Solana, within hours";
+    return { ...base, reason, summary: `${kind} ${id} has no post-quantum signature yet.` };
+  }
+
+  const sameRecord = json?.kind === kind && json?.id === id;
+  const keyPinned = json?.key?.fingerprint === pinnedFingerprint;
+  const memo = memoOfPqMessage(json?.message);
+  const namesRecord = memo !== null && memoNamesRecord(kind, id, memo);
+  const signatureValid = sameRecord && keyPinned && namesRecord && verifyWithKey(pinnedPublicKey, json.message, json.signature);
+  const receiptTx = typeof json?.receipt?.tx === "string" && TX_SIGNATURE.test(json.receipt.tx) ? json.receipt.tx : null;
+  const why = !sameRecord
+    ? "the answer is for another record"
+    : !keyPinned
+      ? "it is signed by a key this plugin does not pin"
+      : !namesRecord
+        ? "the signed message is not this record's stamp"
+        : "the signature does not verify with the pinned key";
+
+  return {
+    signed: true,
+    signatureValid,
+    sameRecord,
+    keyPinned,
+    memoNamesRecord: namesRecord,
+    algorithm: "SLH-DSA-SHA2-128f",
+    keyFingerprint: pinnedFingerprint,
+    memo: namesRecord ? memo : null,
+    signedAt: typeof json?.signedAt === "string" ? json.signedAt : null,
+    // What it does NOT establish, said rather than left to be assumed.
+    anchorProvenHere: false,
+    finishTheCheck: {
+      how: receiptTx
+        ? `Read transaction ${receiptTx} on Solana: it must have succeeded, be signed by the VaultBags treasury (a wallet you hold fixed), and carry exactly the memo above. Then rebuild that memo from the record itself.`
+        : "The answer names no well-formed anchoring transaction, so there is nothing to look up on Solana.",
+      explorer: receiptTx ? `${SOLSCAN_URL}/tx/${encodeURIComponent(receiptTx)}` : null,
+      command: PQ_FOLLOW_UP(kind, id),
+    },
+    summary: signatureValid
+      ? `${kind} ${id} is signed with SLH-DSA-SHA2-128f by the key this plugin pins, over the memo ${memo}. The signature proves VaultBags signed that memo; the transaction on Solana and the record are what prove the memo is the record's stamp. \`${PQ_FOLLOW_UP(kind, id)}\` checks all three.`
+      : `The post-quantum signature of ${kind} ${id} does not hold: ${why}.`,
+  };
+}
+
 // Named map for the plugin's `methods` object and for tests.
 export const methods = {
   getTodaysAllocation,
@@ -565,4 +657,5 @@ export const methods = {
   getStrategies,
   getStrategy,
   verifyReceipt,
+  verifyPq,
 };

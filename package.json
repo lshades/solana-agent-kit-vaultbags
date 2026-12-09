@@ -1,7 +1,7 @@
 {
   "name": "solana-agent-kit-vaultbags",
-  "version": "0.7.0",
-  "description": "Solana Agent Kit v2 plugin for VaultBags: read the autonomous RWA treasury (today's allocation with its on-chain receipt, market signals, honest track record, treasury stats, the certified Solana RWA registry, the protocol meter and autonomy score) run its allocation model on your own inputs, and verify a paid call's signed receipt. Read-only, no auth, no keys.",
+  "version": "0.8.0",
+  "description": "Solana Agent Kit v2 plugin for VaultBags: read the autonomous RWA treasury (today's allocation with its on-chain receipt, market signals, honest track record, treasury stats, the certified Solana RWA registry, the protocol meter and autonomy score) run its allocation model on your own inputs, verify a paid call's signed receipt, and check the post-quantum signature of any stamped record. Read-only, no auth, no keys.",
   "type": "module",
   "main": "index.js",
   "module": "index.js",
@@ -16,6 +16,7 @@
     "index.js",
     "client.js",
     "receipt.js",
+    "pq.js",
     "index.d.ts",
     "README.md",
     "LICENSE"

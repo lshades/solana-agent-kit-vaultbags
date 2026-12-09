@@ -76,6 +76,14 @@ export interface VaultBagsMethods {
    * before treating the text you hold as the one paid for.
    */
   verifyReceipt: VaultBagsMethod<{ receipt: string; answer?: string; question?: string; content?: unknown }>;
+  /**
+   * Verify a stamped record's post-quantum signature locally (SLH-DSA-SHA2-128f,
+   * FIPS 205; Node 24.8 or later) with the key pinned in this package. The
+   * signed memo must name the record asked about. `anchorProvenHere` is always
+   * false: the anchoring transaction on Solana and the record itself finish
+   * the check, and the answer says how.
+   */
+  verifyPq: VaultBagsMethod<{ kind: "decision" | "strategy" | "claims" | "monthly" | "annual"; id: string }>;
 }
 
 /** The raw read-only methods, also exposed as the plugin's `methods`. */
