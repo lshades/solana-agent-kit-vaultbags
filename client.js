@@ -259,6 +259,10 @@ export function getAgentPassport(agent) {
   return callTool(agent, "passport");
 }
 
+export function getAfterHours(agent) {
+  return callTool(agent, "after-hours");
+}
+
 export function getRwaPerformance(agent) {
   return callTool(agent, "rwa-performance");
 }
@@ -679,6 +683,7 @@ export const methods = {
   getAutonomy,
   getAutonomySpec,
   getAgentPassport,
+  getAfterHours,
   getRwaPerformance,
   getShadowVsBrain,
   getRecentCycles,

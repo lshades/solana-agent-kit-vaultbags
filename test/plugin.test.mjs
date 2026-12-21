@@ -124,3 +124,14 @@ test("the type declarations name exactly the methods the client exports", () => 
   const declared = [...body.matchAll(/^  (\w+): VaultBagsMethod/gm)].map((m) => m[1]).sort();
   assert.deepEqual(declared, Object.keys(methods).sort());
 });
+
+// Read as text, a file that does not even parse would pass everything above.
+// Loading it is the check: it either loads, or stops at the peer this package
+// deliberately does not install, which Node only looks for once a file parses.
+test("index.js parses", async () => {
+  const outcome = (url) => import(url).then(() => "loads", (e) => (e.code === "ERR_MODULE_NOT_FOUND" ? "parses" : e.name));
+  assert.notEqual(await outcome(new URL("../index.js", import.meta.url).href), "SyntaxError");
+  assert.ok(["loads", "parses"].includes(await outcome(new URL("../index.js", import.meta.url).href)));
+  // The check can fail: the same reading of a broken file.
+  assert.equal(await outcome("data:text/javascript,import 'zod'; const a = { b: 1 c: 2 };"), "SyntaxError");
+});

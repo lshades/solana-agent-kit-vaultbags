@@ -373,6 +373,19 @@ const agentPassportAction = readAction({
   run: (agent) => methods.getAgentPassport(agent),
 });
 
+const afterHoursAction = readAction({
+  name: "VAULTBAGS_GET_AFTER_HOURS",
+  similes: ["is the stock market open", "s&p 500 on solana overnight", "what did SPYx do over the weekend", "after hours stocks", "when does new york open"],
+  description:
+    "What the S&P 500 on Solana (SPYx, held by the vault) does while the New York Stock Exchange is closed: whether New York is open now and when that changes, the token's move since the last close, and the record since March 2026: how much of its path happened with New York closed and how much with it open, and how often a weekend or holiday move was still there an hour after the open. Measured from the vault's own price record; it describes the past and predicts nothing. THE tool for 'is the market open', 'what are stocks doing this weekend' and 'when is the next market holiday'.",
+  schema: noInput,
+  example: {
+    output: { newYork: { open: false, closedFor: "weekend" }, move: { pct: 0.63 }, record: { sessions: 185, pctWhileClosed: 21.47, pctWhileOpen: -6.6 } },
+    explanation: "What the S&P 500 token has done since New York's last close, beside its record.",
+  },
+  run: (agent) => methods.getAfterHours(agent),
+});
+
 const rwaPerformanceAction = readAction({
   name: "VAULTBAGS_GET_RWA_PERFORMANCE",
   similes: ["vault position performance", "vault cost basis", "how have the vault's buys done"],
@@ -794,6 +807,7 @@ const VaultBagsPlugin = {
     autonomyAction,
     autonomySpecAction,
     agentPassportAction,
+    afterHoursAction,
     rwaPerformanceAction,
     shadowVsBrainAction,
     recentCyclesAction,
