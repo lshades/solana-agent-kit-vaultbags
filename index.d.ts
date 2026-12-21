@@ -35,6 +35,8 @@ export interface VaultBagsMethods {
   getVaultDocs: VaultBagsMethod;
   listRwas: VaultBagsMethod<{ category?: "gold" | "treasury" | "equity-index" | "equity"; issuer?: "backed" | "ondo" | "oro" }>;
   getRwa: VaultBagsMethod<{ query: string }>;
+  xrayToken: VaultBagsMethod<{ query: string }>;
+  prepareTokenLaunch: VaultBagsMethod<{ name: string; symbol: string; description: string; website?: string; twitter?: string }>;
   getProtocolMeter: VaultBagsMethod;
   getAutonomy: VaultBagsMethod;
   getAutonomySpec: VaultBagsMethod;

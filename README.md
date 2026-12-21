@@ -59,6 +59,8 @@ const today = await methods.getTodaysAllocation();
 | `VAULTBAGS_GET_PROTOCOL_METER` | `getProtocolMeter()` | The Meter: the protocol's consolidated live numbers, every section with its verification URL. |
 | `VAULTBAGS_GET_AUTONOMY` | `getAutonomy()` | The vault agent's Autonomy Score and the verifiable facts behind it. |
 | `VAULTBAGS_GET_AGENT_PASSPORT` | `getAgentPassport()` | The agent's portable machine-readable passport (identity, surfaces, receipts). |
+| `VAULTBAGS_XRAY_TOKEN` | `xrayToken({ query })` | Any Solana token by mint: whether it is the address the issuer publishes or only shares its ticker, and what its contract lets the issuer do to holders. |
+| `VAULTBAGS_PREPARE_TOKEN_LAUNCH` | `prepareTokenLaunch({ name, symbol, description, website?, twitter? })` | A link to the VaultBags launcher with the fields filled in, for a person to review and sign. Nothing is signed or spent here. |
 | `VAULTBAGS_GET_RWA_PERFORMANCE` | `getRwaPerformance()` | The vault's real cost basis and return per RWA position since purchase, in USD and SOL terms. |
 | `VAULTBAGS_GET_SHADOW_VS_BRAIN` | `getShadowVsBrain()` | The shadow language model's daily calls measured against the deterministic model alone; `say` reports whether its call also leans the day's mix, and by how much at most. |
 | `VAULTBAGS_GET_RECENT_CYCLES` | `getRecentCycles({ limit? })` | The latest distribution cycles with their on-chain receipts. `limit` 1-20, default 5. |

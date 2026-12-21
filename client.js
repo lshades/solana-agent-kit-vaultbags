@@ -226,6 +226,23 @@ export function getRwa(agent, input) {
   return callTool(agent, "rwa", { query });
 }
 
+export function xrayToken(agent, input) {
+  const query = typeof input?.query === "string" ? input.query.trim() : "";
+  return callTool(agent, "xray", { query });
+}
+
+const LAUNCH_FIELDS = ["name", "symbol", "description", "website", "twitter"];
+
+export function prepareTokenLaunch(agent, input) {
+  // Only the fields the draft has, and only when they carry text: the server
+  // refuses anything else with its reason.
+  const draft = {};
+  for (const field of LAUNCH_FIELDS) {
+    if (typeof input?.[field] === "string" && input[field].trim()) draft[field] = input[field].trim();
+  }
+  return callTool(agent, "prepare-launch", draft);
+}
+
 export function getProtocolMeter(agent) {
   return callTool(agent, "protocol-meter");
 }
@@ -656,6 +673,8 @@ export const methods = {
   getVaultDocs,
   listRwas,
   getRwa,
+  xrayToken,
+  prepareTokenLaunch,
   getProtocolMeter,
   getAutonomy,
   getAutonomySpec,

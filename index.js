@@ -285,6 +285,42 @@ const getRwaAction = readAction({
   run: (agent, input) => methods.getRwa(agent, input),
 });
 
+const xrayTokenAction = readAction({
+  name: "VAULTBAGS_XRAY_TOKEN",
+  similes: ["is this the real NVDAx", "can the issuer freeze my tokens", "x-ray a token", "check a token's authorities", "is this tokenized stock fake"],
+  description:
+    "X-ray any Solana token by its mint address (or a certified ticker such as NVDAx): whether that address is the one the issuer of a tokenized stock, gold or Treasury publishes or only shares its ticker, and what the token's own account on Solana lets its issuer do to holders: move or burn from any wallet, freeze an account, pause all transfers, run code on each transfer, charge a transfer fee, create more. Plus its price, how deep its pool is, and for a tokenized equity the real share's price and the premium. Facts read live from the chain, never a safety verdict. THE tool for 'is this the real NVDAx' and 'can the issuer freeze or take my tokens'.",
+  schema: z.object({
+    query: z.string().min(1).max(64).describe("An exact Solana mint address, or the ticker of a certified asset."),
+  }),
+  example: {
+    input: { query: "NVDAx" },
+    output: { symbol: "NVDAx", certified: { issuer: "Backed Finance" }, powers: [{ id: "move", has: true }, { id: "fee", has: false }] },
+    explanation: "Read whether this is the issuer's own NVDAx and what its contract lets the issuer do to holders.",
+  },
+  run: (agent, input) => methods.xrayToken(agent, input),
+});
+
+const prepareTokenLaunchAction = readAction({
+  name: "VAULTBAGS_PREPARE_TOKEN_LAUNCH",
+  similes: ["launch a token on bags", "draft a token launch", "prepare a token with a gold treasury"],
+  description:
+    "Draft a Bags token launch with VaultBags preconfigured, for a person to finish and sign. Give the token's name, ticker and description (and optionally a website and an X account); get back a link to the VaultBags launcher with those fields filled in, and the steps the person takes next. Text only: from here nothing can be signed or spent, and the image, the fee share, any initial buy and every signature stay with the person, in their own wallet. A field that breaks the launch rules is refused with the reason. The text you send is shown to the person as written; they review it before anything happens.",
+  schema: z.object({
+    name: z.string().min(1).max(64).describe("Token name, 1 to 32 characters."),
+    symbol: z.string().min(1).max(16).describe("Ticker, 1 to 10 letters or digits (a leading $ is dropped)."),
+    description: z.string().min(1).max(1200).describe("What the token is, 1 to 1000 characters."),
+    website: z.string().max(256).optional().describe("Optional https address."),
+    twitter: z.string().max(256).optional().describe("Optional X handle or profile address."),
+  }),
+  example: {
+    input: { name: "Example", symbol: "EXMPL", description: "An example token." },
+    output: { launchUrl: "https://vaultbags.app/launch?name=Example" },
+    explanation: "Get a link to the launcher with the fields filled in, for a person to review and sign.",
+  },
+  run: (agent, input) => methods.prepareTokenLaunch(agent, input),
+});
+
 const protocolMeterAction = readAction({
   name: "VAULTBAGS_GET_PROTOCOL_METER",
   similes: ["vaultbags meter", "protocol live numbers", "vaultbags overview stats", "how is the protocol doing"],
@@ -752,6 +788,8 @@ const VaultBagsPlugin = {
     vaultDocsAction,
     listRwasAction,
     getRwaAction,
+    xrayTokenAction,
+    prepareTokenLaunchAction,
     protocolMeterAction,
     autonomyAction,
     autonomySpecAction,
