@@ -377,13 +377,26 @@ const afterHoursAction = readAction({
   name: "VAULTBAGS_GET_AFTER_HOURS",
   similes: ["is the stock market open", "s&p 500 on solana overnight", "what did SPYx do over the weekend", "after hours stocks", "when does new york open"],
   description:
-    "What the S&P 500 on Solana (SPYx, held by the vault) does while the New York Stock Exchange is closed: whether New York is open now and when that changes, the token's move since the last close, and the record since March 2026: how much of its path happened with New York closed and how much with it open, and how often a weekend or holiday move was still there an hour after the open. Measured from the vault's own price record; it describes the past and predicts nothing. THE tool for 'is the market open', 'what are stocks doing this weekend' and 'when is the next market holiday'.",
+    "What the S&P 500 on Solana (SPYx, held by the vault) does while the New York Stock Exchange is closed: whether New York is open now and when that changes, the token's move since the last close, and the record since March 2026: how much of its path happened with New York closed and how much with it open, and how often a weekend or holiday move was still there an hour after the open. Also every dividend reinvested into SPYx, with the date, how much it added and how many SPY shares one SPYx stands for now. Measured from the vault's own price record; it describes the past and predicts nothing. THE tool for 'is the market open', 'what are stocks doing this weekend', 'does SPYx pay dividends' and 'when is the next market holiday'.",
   schema: noInput,
   example: {
     output: { newYork: { open: false, closedFor: "weekend" }, move: { pct: 0.63 }, record: { sessions: 185, pctWhileClosed: 21.47, pctWhileOpen: -6.6 } },
     explanation: "What the S&P 500 token has done since New York's last close, beside its record.",
   },
   run: (agent) => methods.getAfterHours(agent),
+});
+
+const agentDiaryAction = readAction({
+  name: "VAULTBAGS_GET_AGENT_DIARY",
+  similes: ["what has the vault agent done today", "vault agent activity log", "what did the vault buy this week", "is the vault agent working"],
+  description:
+    "The agent's own diary: what it did each day of the last week, one plain sentence per act (the mix it chose and sealed, what it bought and delivered to holders, claims sealed, liquidity added, what sellers left and it shared among holders, how many rounds it made) with the Solana transaction behind it, plus the last 30 days in four figures. THE tool for 'what has the agent done today', 'what did it buy this week' and 'is it working'.",
+  schema: noInput,
+  example: {
+    output: { days: [{ day: "2026-12-21", did: [{ what: "Read the markets and chose the day's mix", tx: "..." }] }], last30Days: { rounds: 2880 } },
+    explanation: "Read what the agent did, day by day, with its transactions.",
+  },
+  run: (agent) => methods.getAgentDiary(agent),
 });
 
 const rwaPerformanceAction = readAction({
@@ -808,6 +821,7 @@ const VaultBagsPlugin = {
     autonomySpecAction,
     agentPassportAction,
     afterHoursAction,
+    agentDiaryAction,
     rwaPerformanceAction,
     shadowVsBrainAction,
     recentCyclesAction,

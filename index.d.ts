@@ -42,6 +42,7 @@ export interface VaultBagsMethods {
   getAutonomySpec: VaultBagsMethod;
   getAgentPassport: VaultBagsMethod;
   getAfterHours: VaultBagsMethod;
+  getAgentDiary: VaultBagsMethod;
   getRwaPerformance: VaultBagsMethod;
   getShadowVsBrain: VaultBagsMethod;
   getRecentCycles: VaultBagsMethod<{ limit?: number }>;
